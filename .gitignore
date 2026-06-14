@@ -1,0 +1,73 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+build/
+dist/
+site/
+
+# Data and model artifacts
+data/raw/*
+data/processed/*
+data/public/*
+models/*
+reports/figures/*
+
+# Preserve directory structure
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/public/.gitkeep
+!models/.gitkeep
+!reports/figures/.gitkeep
+!reports/figures/*.png
+
+# MLflow and DVC
+mlruns/
+mlartifacts/
+.dvc/cache/
+*.dvc.tmp
+mlflow.db
+mlflow.db-journal
+
+# Notebooks
+.ipynb_checkpoints/
+
+# IDE and operating system
+.vscode/
+.idea/
+.vs/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Local MLflow database
+mlflow.db
+mlflow.db-journal
+
+# Generated operational reports
+reports/*.json
+
+# Streamlit
+.streamlit/secrets.toml

@@ -1,0 +1,47 @@
+stages:
+  ingest:
+    cmd: >-
+      python -m aquaops.data.ingest
+      --days ${data_generation.days}
+      --zones ${data_generation.zones}
+      --seed ${data_generation.seed}
+    deps:
+      - src/aquaops/data/ingest.py
+    params:
+      - data_generation
+    outs:
+      - data/raw/water_demand.csv
+
+  train:
+    cmd: python -m aquaops.pipelines.training --config configs/base.yaml
+    deps:
+      - configs/base.yaml
+      - data/raw/water_demand.csv
+      - src/aquaops/data/validate.py
+      - src/aquaops/evaluation/metrics.py
+      - src/aquaops/features/build.py
+      - src/aquaops/models/registry.py
+      - src/aquaops/models/train.py
+      - src/aquaops/pipelines/training.py
+    outs:
+      - data/processed/features.parquet
+      - models/candidate.joblib
+      - models/model.joblib:
+          persist: true
+      - models/metadata.json:
+          persist: true
+
+  monitor:
+    cmd: >-
+      python -m aquaops.monitoring.drift
+      --data data/raw/water_demand.csv
+      --reference-days ${monitoring.reference_days}
+      --current-days ${monitoring.current_days}
+      --threshold ${monitoring.threshold}
+    deps:
+      - data/raw/water_demand.csv
+      - src/aquaops/monitoring/drift.py
+    params:
+      - monitoring
+    outs:
+      - reports/drift_report.json

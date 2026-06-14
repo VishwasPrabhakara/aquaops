@@ -1,0 +1,9 @@
+data_generation:
+  days: 180
+  zones: 4
+  seed: 42
+
+monitoring:
+  reference_days: 30
+  current_days: 7
+  threshold: 0.2

@@ -1,0 +1,95 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m aquaops.data.ingest --days 180 --zones 4 --seed 42
+    deps:
+    - path: src/aquaops/data/ingest.py
+      hash: md5
+      md5: 401f54a69a49f35560b9b2425651eb67
+      size: 3323
+    params:
+      params.yaml:
+        data_generation:
+          days: 180
+          zones: 4
+          seed: 42
+    outs:
+    - path: data/raw/water_demand.csv
+      hash: md5
+      md5: 0c0018ddd3b4fc94e7c28322ccb68bff
+      size: 913725
+  train:
+    cmd: python -m aquaops.pipelines.training --config configs/base.yaml
+    deps:
+    - path: configs/base.yaml
+      hash: md5
+      md5: 1e26156042267dc197da794e218d683e
+      size: 1263
+    - path: data/raw/water_demand.csv
+      hash: md5
+      md5: 0c0018ddd3b4fc94e7c28322ccb68bff
+      size: 913725
+    - path: src/aquaops/data/validate.py
+      hash: md5
+      md5: 556c7810afcaefced472f2657ba446ee
+      size: 2407
+    - path: src/aquaops/evaluation/metrics.py
+      hash: md5
+      md5: af699fd122f9550660bdc6d40fe95b1f
+      size: 2480
+    - path: src/aquaops/features/build.py
+      hash: md5
+      md5: 147e9b42be68058d28161a1f35191657
+      size: 2731
+    - path: src/aquaops/models/registry.py
+      hash: md5
+      md5: ee7e44d2a6f88d5c6a57925d49d142f3
+      size: 1841
+    - path: src/aquaops/models/train.py
+      hash: md5
+      md5: a786137c6afb3c8214bc04150e029c16
+      size: 3877
+    - path: src/aquaops/pipelines/training.py
+      hash: md5
+      md5: 2ba4b2e8b02e4ba93baa4fe79d2d5477
+      size: 4972
+    outs:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: 53aec6955b1d103bcf092551d95d7e5d
+      size: 1188710
+    - path: models/candidate.joblib
+      hash: md5
+      md5: 94454739f9fc01a9519aff713c90d9f6
+      size: 855287
+    - path: models/metadata.json
+      hash: md5
+      md5: a516107bc793953c7992af64e45be996
+      size: 162
+    - path: models/model.joblib
+      hash: md5
+      md5: 94454739f9fc01a9519aff713c90d9f6
+      size: 855287
+  monitor:
+    cmd: python -m aquaops.monitoring.drift --data data/raw/water_demand.csv 
+      --reference-days 30 --current-days 7 --threshold 0.2
+    deps:
+    - path: data/raw/water_demand.csv
+      hash: md5
+      md5: 0c0018ddd3b4fc94e7c28322ccb68bff
+      size: 913725
+    - path: src/aquaops/monitoring/drift.py
+      hash: md5
+      md5: a91deae9985669de7fe6076f0178a07e
+      size: 3691
+    params:
+      params.yaml:
+        monitoring:
+          reference_days: 30
+          current_days: 7
+          threshold: 0.2
+    outs:
+    - path: reports/drift_report.json
+      hash: md5
+      md5: 257b4934b9c231ec2a9fdbca2c274926
+      size: 326

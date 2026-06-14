@@ -1,0 +1,34 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aquaops-api:local
+    ports:
+      - "8000:8000"
+    environment:
+      AQUAOPS_MODEL_PATH: /app/models/public/model.joblib
+    volumes:
+      - ./models/public/model.joblib:/app/models/public/model.joblib:ro
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    image: aquaops-dashboard:local
+    ports:
+      - "8501:8501"
+    environment:
+      AQUAOPS_DATA_PATH: /app/data/public/austin_water_demand.csv
+      AQUAOPS_FEATURES_PATH: /app/data/public/features.parquet
+      AQUAOPS_MODEL_PATH: /app/models/public/model.joblib
+      AQUAOPS_METADATA_PATH: /app/models/public/metadata.json
+      AQUAOPS_FIGURES_PATH: /app/reports/figures
+    volumes:
+      - ./data/public:/app/data/public:ro
+      - ./models:/app/models:ro
+      - ./reports:/app/reports:ro
+    depends_on:
+      - api
+    restart: unless-stopped

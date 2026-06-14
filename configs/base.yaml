@@ -1,0 +1,74 @@
+project:
+  name: aquaops
+  random_seed: 42
+
+data:
+  source: public
+  raw_path: data/raw/water_demand.csv
+  processed_path: data/processed/features.parquet
+
+  schema:
+    timestamp_column: timestamp
+    target_column: demand_liters
+    zone_column: zone_id
+    frequency: hourly
+
+  validation:
+    minimum_rows: 1000
+    maximum_missing_target_fraction: 0.0
+    maximum_duplicate_fraction: 0.0
+
+features:
+  lags:
+    - 1
+    - 24
+    - 48
+    - 168
+
+  rolling_windows:
+    - 24
+    - 168
+
+  calendar:
+    - hour
+    - day_of_week
+    - month
+    - is_weekend
+
+model:
+  name: lightgbm
+  candidate_path: models/candidate.joblib
+  artifact_path: models/model.joblib
+  metadata_path: models/metadata.json
+
+  parameters:
+    objective: regression_l1
+    n_estimators: 500
+    learning_rate: 0.05
+    num_leaves: 31
+    random_state: 42
+
+evaluation:
+  forecast_horizon_hours: 24
+  validation_windows: 4
+
+  metrics:
+    - mae
+    - rmse
+    - smape
+
+  quality_gate:
+    maximum_smape: 25.0
+
+mlflow:
+  experiment_name: aquaops-water-demand
+  tracking_uri: sqlite:///mlflow.db
+
+api:
+  host: 0.0.0.0
+  port: 8000
+
+monitoring:
+  reference_window_days: 30
+  current_window_days: 7
+  drift_threshold: 0.2
