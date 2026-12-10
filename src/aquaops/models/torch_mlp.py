@@ -3,6 +3,7 @@
 It plugs into the same pipeline, backtest and registry as the tree models, so
 the comparison against them uses identical features, folds and metrics.
 """
+
 from __future__ import annotations
 
 import numpy as np
