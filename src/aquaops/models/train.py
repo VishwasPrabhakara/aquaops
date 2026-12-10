@@ -9,7 +9,7 @@ from lightgbm import LGBMRegressor
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from aquaops.evaluation.metrics import regression_metrics
 
@@ -56,6 +56,11 @@ def temporal_split(
     return train, validation, cutoff
 
 
+def _log1p_nonnegative(values):
+    # Module-level (not a lambda) so saved models stay picklable.
+    return np.log1p(np.clip(values, 0, None))
+
+
 def build_model(
     feature_columns: list[str],
     *,
@@ -65,20 +70,35 @@ def build_model(
 ) -> TransformedTargetRegressor:
     categorical_columns = [column for column in feature_columns if column == "zone_id"]
     numeric_columns = [column for column in feature_columns if column not in categorical_columns]
+    encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
 
-    preprocessor = ColumnTransformer(
-        transformers=[
-            (
-                "categorical",
-                OneHotEncoder(
-                    handle_unknown="ignore",
-                    sparse_output=False,
-                ),
-                categorical_columns,
-            ),
+    if model_name == "torch_mlp":
+        # Neural networks need scaled inputs. Volume features span orders of magnitude
+        # across zones, so they go to log space, matching the log1p target.
+        volume_columns = [
+            column
+            for column in numeric_columns
+            if column.startswith(("demand_lag_", "demand_rolling_", "demand_expanding_"))
+        ]
+        other_columns = [column for column in numeric_columns if column not in volume_columns]
+        log_scale = Pipeline(
+            steps=[
+                ("log", FunctionTransformer(_log1p_nonnegative)),
+                ("scale", StandardScaler()),
+            ]
+        )
+        transformers = [
+            ("categorical", encoder, categorical_columns),
+            ("volume", log_scale, volume_columns),
+            ("numeric", StandardScaler(), other_columns),
+        ]
+    else:
+        transformers = [
+            ("categorical", encoder, categorical_columns),
             ("numeric", "passthrough", numeric_columns),
         ]
-    )
+
+    preprocessor = ColumnTransformer(transformers=transformers)
 
     parameters = dict(model_parameters or {})
     parameters.pop("random_state", None)
@@ -108,6 +128,12 @@ def build_model(
             **defaults,
             random_state=random_seed,
         )
+    elif model_name == "torch_mlp":
+        from aquaops.models.torch_mlp import TorchMLPRegressor
+
+        if "hidden_sizes" in parameters:
+            parameters["hidden_sizes"] = tuple(parameters["hidden_sizes"])
+        regressor = TorchMLPRegressor(**parameters, random_state=random_seed)
     else:
         raise ValueError(f"Unsupported model: {model_name}")
 

@@ -45,6 +45,10 @@ monitoring = [
     "evidently>=0.6,<1.0",
 ]
 
+deep = [
+    "torch>=2.4,<3.0",
+]
+
 mlops = [
     "dvc>=3.50,<4.0",
 ]

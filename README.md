@@ -92,6 +92,28 @@ reported explicitly rather than hidden by the aggregate score. See
 [`docs/observed-evaluation.md`](docs/observed-evaluation.md) for the fold-level
 results.
 
+## Neural Network Comparison (PyTorch)
+
+A PyTorch feed-forward network (`src/aquaops/models/torch_mlp.py`) runs through the
+same pipeline, rolling-origin backtest and quality gate as the tree model, so all
+models are compared on identical features, folds and metrics.
+
+| Model (same 4 x 6-month backtest) | sMAPE | WAPE |
+|---|---:|---:|
+| **Extra Trees (champion)** | **11.84%** | **9.46%** |
+| Naive lag-1 baseline | 13.60% | 11.71% |
+| PyTorch MLP (64-32, dropout, AdamW, early stopping) | 14.41% | 11.92% |
+
+- The first MLP run scored 49% sMAPE. Two scaling fixes brought it to 14.4%:
+  log-transforming demand features that differ ~1000x between zones, and
+  standardising the log-demand target so the optimiser could reach it.
+- It still did not beat the naive baseline or Extra Trees on 7,271 monthly rows,
+  so the quality gate kept the tree model. On small tabular data like this,
+  tree ensembles are the stronger choice.
+- Reproduce: `pip install torch --index-url https://download.pytorch.org/whl/cpu`,
+  then `python -m aquaops.pipelines.training --config configs/public_torch.yaml`
+  (writes to `models/public_torch/`, never to the champion).
+
 ## Local Setup
 
 ```powershell
