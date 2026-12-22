@@ -8,7 +8,7 @@
 - Unit of analysis: monthly demand in liters by ZIP code.
 - Cohort: zones with at least 120 observations, presence in the latest source
   month, positive observations, and mean demand of at least 1,000,000 liters.
-  The rule selects 44 of 49 zones and 7,271 source rows.
+  The rule selects 45 of 49 zones and 7,392 source rows.
 - Validation: four rolling-origin windows, each covering six months.
 - Model: Extra Trees trained on `log1p(demand_liters)`.
 - Baselines: previous month, same month in the previous year, and trailing
@@ -20,26 +20,33 @@
 
 | Model | MAE (liters) | RMSE (liters) | sMAPE | WAPE |
 |---|---:|---:|---:|---:|
-| Extra Trees | 17,772,561 | 48,549,497 | 11.84% | 9.46% |
-| Lag-1 persistence | 22,007,883 | 50,849,861 | 13.60% | 11.71% |
-| Seasonal lag-12 | 22,753,495 | 53,750,073 | 15.27% | 12.11% |
-| Rolling mean-12 | 28,863,314 | 50,565,195 | 17.98% | 15.36% |
+| Extra Trees | 11,230,330 | 18,272,421 | 7.06% | 5.88% |
+| Lag-1 persistence | 15,827,291 | 25,273,741 | 9.03% | 8.28% |
+| Seasonal lag-12 | 15,755,075 | 27,666,762 | 10.51% | 8.25% |
+| Rolling mean-12 | 23,214,710 | 34,525,845 | 13.48% | 12.15% |
 
 ## Fold Results
 
 | Window | Model sMAPE | Best baseline sMAPE | Model won |
 |---:|---:|---:|:---:|
-| 1 | 5.40% | 7.09% | Yes |
-| 2 | 7.83% | 6.79% | No |
-| 3 | 8.60% | 11.63% | Yes |
-| 4 | 25.53% | 26.46% | Yes |
+| 1 | 6.59% | 8.02% | Yes |
+| 2 | 7.01% | 7.57% | Yes |
+| 3 | 8.67% | 9.12% | Yes |
+| 4 | 5.95% | 8.46% | Yes |
 
-The model passed the promotion rule, but the fourth window shows substantial
-error. Weather and lag features do not fully explain abrupt ZIP-level demand
-changes, and the public dataset does not expose household counts, restrictions,
-tariff changes, or infrastructure events that could explain those shifts.
+## Correction: a partly published month
+
+The first evaluation scored 11.84% sMAPE, with 25.53% in the last window. The
+cause was the data: October 2025 held 2.46 billion liters against 10.61 billion a
+year earlier, and 30 of 45 zones reported under 30% of their previous October.
+The source had not finished publishing it. `drop_partial_months` now removes a
+trailing month when the typical zone reports under half of its demand from a year
+earlier.
 
 ## Model Selection
+
+These comparisons were run before the partial month was removed, so their scores
+are comparable with each other but not with the table above.
 
 The same four backtest windows were used to compare model families. The
 previous LightGBM candidate scored 12.60% sMAPE. Extra Trees scored 11.98% and

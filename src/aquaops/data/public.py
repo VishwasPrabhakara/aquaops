@@ -130,6 +130,25 @@ def normalize_austin_consumption(dataframe: pd.DataFrame) -> pd.DataFrame:
     return normalized
 
 
+def drop_partial_months(consumption: pd.DataFrame) -> pd.DataFrame:
+    """Remove trailing months that the utility has only partly published.
+
+    A month counts as partial when the typical zone reports under half of its demand
+    from a year earlier. Such a month looks like a collapse in demand, not missing data.
+    """
+    monthly = consumption.pivot(index="timestamp", columns="zone_id", values="demand_liters")
+    while len(monthly) > 12:
+        latest = monthly.index[-1]
+        year_ago = latest - pd.DateOffset(years=1)
+        if year_ago not in monthly.index:
+            break
+        if (monthly.loc[latest] / monthly.loc[year_ago]).median() >= 0.5:
+            break
+        monthly = monthly.iloc[:-1]
+    kept = consumption["timestamp"] <= monthly.index[-1]
+    return consumption[kept].reset_index(drop=True)
+
+
 def download_austin_consumption(
     *,
     client: httpx.Client | None = None,
@@ -178,7 +197,7 @@ def download_austin_consumption(
         "source_rows": len(raw),
         "source_columns": list(raw.columns),
     }
-    return normalize_austin_consumption(raw), metadata
+    return drop_partial_months(normalize_austin_consumption(raw)), metadata
 
 
 def download_monthly_weather(

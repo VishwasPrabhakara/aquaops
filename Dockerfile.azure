@@ -1,0 +1,14 @@
+# Adds the model and data to the local images, since the cloud has no local folders to mount.
+FROM aquaops-api:local AS api
+COPY models/public/model.joblib /app/models/public/model.joblib
+ENV AQUAOPS_MODEL_PATH=/app/models/public/model.joblib
+
+FROM aquaops-dashboard:local AS dashboard
+COPY models/public/model.joblib models/public/metadata.json /app/models/public/
+COPY data/public /app/data/public
+COPY reports/figures /app/reports/figures
+ENV AQUAOPS_DATA_PATH=/app/data/public/austin_water_demand.csv \
+    AQUAOPS_FEATURES_PATH=/app/data/public/features.parquet \
+    AQUAOPS_MODEL_PATH=/app/models/public/model.joblib \
+    AQUAOPS_METADATA_PATH=/app/models/public/metadata.json \
+    AQUAOPS_FIGURES_PATH=/app/reports/figures
