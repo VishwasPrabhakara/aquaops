@@ -1,0 +1,5 @@
+*
+!models/public/model.joblib
+!models/public/metadata.json
+!data/public
+!reports/figures

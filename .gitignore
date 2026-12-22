@@ -71,3 +71,8 @@ reports/*.json
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Terraform
+.terraform/
+*.tfstate*
+*.tfvars

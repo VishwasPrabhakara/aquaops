@@ -12,6 +12,7 @@ from aquaops.data.public import (
     download_austin_consumption,
     download_monthly_drought,
     download_monthly_weather,
+    drop_partial_months,
     normalize_austin_consumption,
 )
 
@@ -59,6 +60,20 @@ def test_live_austin_schema_is_supported() -> None:
     assert result.iloc[0]["timestamp"] == pd.Timestamp("2012-01-01", tz="UTC")
     assert result.iloc[0]["zone_id"] == "78613"
     assert result.iloc[0]["demand_liters"] == pytest.approx(34_000 * 3.785411784)
+
+
+def test_partly_published_months_are_dropped() -> None:
+    months = pd.date_range("2023-01-01", periods=24, freq="MS", tz="UTC")
+    data = pd.DataFrame(
+        [(month, zone, 100.0) for month in months for zone in ("78701", "78702", "78703")],
+        columns=["timestamp", "zone_id", "demand_liters"],
+    )
+    pd.testing.assert_frame_equal(drop_partial_months(data), data)
+
+    partial = data["timestamp"] == months[-1]
+    data.loc[partial, "demand_liters"] = [5.0, 20.0, 100.0]
+
+    assert drop_partial_months(data)["timestamp"].max() == months[-2]
 
 
 def test_unknown_austin_schema_is_rejected() -> None:

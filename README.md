@@ -77,18 +77,19 @@ flowchart LR
 The current Austin evaluation uses four rolling-origin windows of six months
 each. The stable cohort requires at least 120 monthly observations, activity in
 the latest source month, and mean demand above one million liters. This selects
-44 of 49 ZIP-code zones across January 2012 through October 2025.
+45 of 49 ZIP-code zones across January 2012 through September 2025.
 
 | Model | MAE (liters) | RMSE (liters) | sMAPE | WAPE |
 |---|---:|---:|---:|---:|
-| Extra Trees | 17,772,561 | 48,549,497 | **11.84%** | **9.46%** |
-| Lag-1 persistence | 22,007,883 | 50,849,861 | 13.60% | 11.71% |
-| Seasonal lag-12 | 22,753,495 | 53,750,073 | 15.27% | 12.11% |
-| Rolling mean-12 | 28,863,314 | 50,565,195 | 17.98% | 15.36% |
+| Extra Trees | 11,230,330 | 18,272,421 | **7.06%** | **5.88%** |
+| Lag-1 persistence | 15,827,291 | 25,273,741 | 9.03% | 8.28% |
+| Seasonal lag-12 | 15,755,075 | 27,666,762 | 10.51% | 8.25% |
+| Rolling mean-12 | 23,214,710 | 34,525,845 | 13.48% | 12.15% |
 
-The candidate beat the best baseline in three of four windows and passed the
-promotion gate. The latest window remains difficult at 25.53% sMAPE; this is
-reported explicitly rather than hidden by the aggregate score. See
+The candidate beat the best baseline in all four windows and passed the
+promotion gate. Earlier versions of this page reported 11.84% sMAPE: the source
+had only partly published October 2025, and that month was scored as if it were
+complete. Partly published months are now dropped during ingestion. See
 [`docs/observed-evaluation.md`](docs/observed-evaluation.md) for the fold-level
 results.
 
@@ -100,14 +101,15 @@ models are compared on identical features, folds and metrics.
 
 | Model (same 4 x 6-month backtest) | sMAPE | WAPE |
 |---|---:|---:|
-| **Extra Trees (champion)** | **11.84%** | **9.46%** |
-| Naive lag-1 baseline | 13.60% | 11.71% |
-| PyTorch MLP (64-32, dropout, AdamW, early stopping) | 14.41% | 11.92% |
+| **Extra Trees (champion)** | **7.06%** | **5.88%** |
+| Naive lag-1 baseline | 9.03% | 8.28% |
+| PyTorch MLP (64-32, dropout, AdamW, early stopping) | 10.12% | 8.49% |
 
-- The first MLP run scored 49% sMAPE. Two scaling fixes brought it to 14.4%:
+- The first MLP run scored 49% sMAPE. Two scaling fixes brought it to 14.4% on
+  the original data, and 10.1% once the partial month was removed:
   log-transforming demand features that differ ~1000x between zones, and
   standardising the log-demand target so the optimiser could reach it.
-- It still did not beat the naive baseline or Extra Trees on 7,271 monthly rows,
+- It still did not beat the naive baseline or Extra Trees on 7,392 monthly rows,
   so the quality gate kept the tree model. On small tabular data like this,
   tree ensembles are the stronger choice.
 - Reproduce: `pip install torch --index-url https://download.pytorch.org/whl/cpu`,
@@ -170,9 +172,8 @@ tests/          Unit and integration tests
 - ZIP-code aggregates are operational zones, not individual households.
 - Synthetic data is used for CI only and is clearly identified.
 - Public ingestion depends on external source availability.
-- The model lost to the best baseline in one of four backtest windows.
 - Leakage-safe Census ACS features were tested but rejected because aggregate
-  sMAPE worsened from 11.84% to 11.98%.
+  sMAPE worsened from 11.84% to 11.98% (measured before the partial month was removed).
 
 ## License
 

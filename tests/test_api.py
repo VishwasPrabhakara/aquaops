@@ -1,5 +1,6 @@
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from aquaops.api import main
@@ -15,23 +16,29 @@ class FakePredictor:
         return 2_450.75
 
 
-def valid_request() -> dict[str, object]:
+def valid_request() -> dict[str, Any]:
     return {
         "zone_id": "zone-01",
+        "timestamp": "2025-01-01T00:00:00Z",
+        "history": [
+            {"timestamp": f"2024-{month:02d}-01T00:00:00Z", "demand_liters": 1000.0 * month}
+            for month in range(1, 13)
+        ],
         "temperature_c": 28.0,
+        "temperature_max_c": 34.0,
         "rainfall_mm": 0.0,
-        "hour": 9,
-        "day_of_week": 1,
-        "month": 6,
-        "is_weekend": 0,
-        "demand_lag_1": 2400.0,
-        "demand_lag_24": 2350.0,
-        "demand_lag_48": 2300.0,
-        "demand_lag_168": 2250.0,
-        "demand_rolling_mean_24": 2325.0,
-        "demand_rolling_std_24": 150.0,
-        "demand_rolling_mean_168": 2280.0,
-        "demand_rolling_std_168": 175.0,
+        "evapotranspiration_mm": 120.0,
+        "sunshine_hours": 250.0,
+        "wind_speed_max_kmh": 20.0,
+        "cooling_degree_days": 100.0,
+        "hot_days": 3,
+        "dry_days": 25,
+        "drought_d0_percent": 0.0,
+        "drought_d1_percent": 0.0,
+        "drought_d2_percent": 0.0,
+        "drought_d3_percent": 0.0,
+        "drought_d4_percent": 0.0,
+        "drought_severity_index": 0.0,
     }
 
 
@@ -68,20 +75,30 @@ def test_prediction_endpoint(monkeypatch: Any) -> None:
     }
 
 
-def test_prediction_rejects_invalid_hour(monkeypatch: Any) -> None:
+def test_request_builds_monthly_features() -> None:
+    features = main.ForecastRequest(**valid_request()).features()
+
+    assert features["month"] == 1
+    assert features["demand_lag_1"] == 12_000
+    assert features["demand_lag_12"] == 1_000
+    assert features["demand_rolling_mean_3"] == 11_000
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda request: request.update(hot_days=40),
+        lambda request: request["history"].pop(),
+        lambda request: request["history"][0].update(demand_liters=-100),
+        lambda request: request["history"][0].update(timestamp="2025-02-01T00:00:00Z"),
+        lambda request: request["history"][0].update(timestamp="2024-02-01T00:00:00Z"),
+    ],
+    ids=["hot-days", "short-history", "negative-demand", "future-history", "duplicate-month"],
+)
+def test_prediction_rejects_invalid_request(monkeypatch: Any, change: Any) -> None:
     monkeypatch.setattr(main, "get_predictor", lambda: FakePredictor())
     request = valid_request()
-    request["hour"] = 25
-
-    response = TestClient(main.app).post("/predict", json=request)
-
-    assert response.status_code == 422
-
-
-def test_prediction_rejects_negative_demand(monkeypatch: Any) -> None:
-    monkeypatch.setattr(main, "get_predictor", lambda: FakePredictor())
-    request = valid_request()
-    request["demand_lag_1"] = -100
+    change(request)
 
     response = TestClient(main.app).post("/predict", json=request)
 
