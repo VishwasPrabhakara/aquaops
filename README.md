@@ -3,6 +3,13 @@
 Production-style MLOps platform for multi-zone urban water-demand forecasting,
 controlled model promotion, drift monitoring, and containerized inference.
 
+**Live on Azure:** [dashboard](https://aquaops-dashboard.wittyfield-8b01272e.centralindia.azurecontainerapps.io) |
+[API docs](https://aquaops-api.wittyfield-8b01272e.centralindia.azurecontainerapps.io/docs)
+(both sleep when idle, so the first visit can be slow)
+
+**Result:** 7.06% sMAPE across 45 zones, against 9.03% for the best baseline,
+which it beat in all four backtest windows.
+
 ## Data Modes
 
 | Mode | Purpose | Source |
@@ -66,10 +73,10 @@ flowchart LR
 - Candidate/champion promotion gated on quality and baseline wins
 - DVC data and pipeline reproducibility
 - PSI-based drift detection
-- Conditional and scheduled retraining
+- Conditional retraining when drift is detected
 - FastAPI prediction and model metadata endpoints
 - Streamlit demand, model, drift, and promotion dashboard
-- Dockerized API and dashboard
+- Dockerized API and dashboard, deployed to Azure Container Apps with Terraform
 - GitHub Actions tests, image builds, and manual observed-data training
 
 ## Observed-Data Results
@@ -154,9 +161,21 @@ docker compose up
 - Monitoring dashboard: `http://localhost:8501`
 - MLflow UI: `mlflow ui --backend-store-uri sqlite:///mlflow.db`
 
+## Azure Deployment
+
+`azure/main.tf` creates a container registry, a managed identity that pulls the
+images without a password, a Log Analytics workspace with a daily limit, and two
+Container Apps. Each app runs zero copies when idle and never more than one.
+
+`Dockerfile.azure` packs the trained model and data into the images, because the
+cloud has no local folders to mount. `POST /predict` takes a zone's monthly
+history and the month's weather, and the server builds the features with the same
+code that training uses.
+
 ## Repository Layout
 
 ```text
+azure/          Terraform for the Azure deployment
 configs/        Synthetic and observed-data configurations
 dashboard/      Streamlit monitoring application
 data/           DVC-managed/generated data, excluded from Git
@@ -168,6 +187,8 @@ tests/          Unit and integration tests
 
 ## Limitations
 
+- Retraining does not run on a schedule at present. A monthly job on Azure is planned.
+- The Azure deployment runs on a free trial, so the live links may stop working.
 - Observed Austin demand is monthly, not hourly.
 - ZIP-code aggregates are operational zones, not individual households.
 - Synthetic data is used for CI only and is clearly identified.
